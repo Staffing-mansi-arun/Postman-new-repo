@@ -1,0 +1,82 @@
+# .github/workflows/postman-newman.yml
+name: API Tests (Postman/Newman)
+
+on:
+  pull_request:
+    branches: ["main"]
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+    inputs:
+      collection_path:
+        description: "Path to Postman collection JSON"
+        required: false
+        default: "postman/collection.json"
+      environment_path:
+        description: "Path to Postman environment JSON (optional)"
+        required: false
+        default: "postman/environment.json"
+
+concurrency:
+  group: postman-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  newman:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      # Configure these in GitHub:
+      # Settings → Secrets and variables → Actions
+      # Secrets: API_KEY, AUTH_TOKEN (optional)
+      # Variables: BASE_URL (optional)
+      API_KEY: ${{ secrets.API_KEY }}
+      AUTH_TOKEN: ${{ secrets.AUTH_TOKEN }}
+      BASE_URL: ${{ vars.BASE_URL }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Newman + HTML reporter
+        run: npm install -g newman newman-reporter-htmlextra
+
+      - name: Run collection
+        run: |
+          set -e
+          mkdir -p reports
+
+          COLLECTION="${{ github.event.inputs.collection_path || 'postman/collection.json' }}"
+          ENVFILE="${{ github.event.inputs.environment_path || 'postman/environment.json' }}"
+
+          echo "Collection: $COLLECTION"
+          echo "Environment: $ENVFILE"
+
+          if [ -f "$ENVFILE" ]; then
+            newman run "$COLLECTION" \
+              -e "$ENVFILE" \
+              --timeout-request 30000 \
+              --reporters cli,htmlextra,junit \
+              --reporter-htmlextra-export "reports/newman-report.html" \
+              --reporter-junit-export "reports/junit.xml"
+          else
+            newman run "$COLLECTION" \
+              --timeout-request 30000 \
+              --reporters cli,htmlextra,junit \
+              --reporter-htmlextra-export "reports/newman-report.html" \
+              --reporter-junit-export "reports/junit.xml"
+          fi
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: newman-reports
+          path: reports
+          if-no-files-found: warn
