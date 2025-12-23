@@ -11,12 +11,7 @@ on:
       collection_path:
         description: "Path to Postman collection JSON"
         required: false
-        default: "postman/collection.json"
-      environment_path:
-        description: "Path to Postman environment JSON (optional)"
-        required: false
-        default: "postman/environment.json"
-
+        default: "Postman-new-repo/blob/main/Demo.postman_collection.json"
 concurrency:
   group: postman-${{ github.ref }}
   cancel-in-progress: true
@@ -52,11 +47,11 @@ jobs:
           set -e
           mkdir -p reports
 
-          COLLECTION="${{ github.event.inputs.collection_path || 'postman/collection.json' }}"
-          ENVFILE="${{ github.event.inputs.environment_path || 'postman/environment.json' }}"
+          COLLECTION="${{ github.event.inputs.collection_path || 'Postman-new-repo/blob/main/Demo.postman_collection.json' }}"
+      
 
           echo "Collection: $COLLECTION"
-          echo "Environment: $ENVFILE"
+ 
 
           if [ -f "$ENVFILE" ]; then
             newman run "$COLLECTION" \
